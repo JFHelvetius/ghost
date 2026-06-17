@@ -437,11 +437,64 @@ content-addressable robotics telemetry~\cite{foxglove2022mcap}.
         existing traces. Prior timed-automata recovery results do
         not give the closed-form bound RLB-v1 derives.
   \item \textbf{Surveys of formal verification for
-        autonomy}~\cite{rizaldi2020survey}: catalogue
-        Coq/Lean/Isabelle/Alloy work. Note the absence of
+        autonomy}~\cite{rizaldi2020survey,macedo2024verifiable}:
+        catalogue Coq/Lean/Isabelle/Alloy work. Note the absence of
         mechanically-verified TLA+ specs for autonomy supervisors
-        specifically.
+        specifically, and of Python/MCAP-side artefacts that close
+        a formal-spec/runtime-verifier bridge.
 \end{itemize}
+
+\subsection{Foundational temporal-logic and theorem-proving work}
+
+The temporal-logic side of runtime verification rests on a long
+tradition: \textbf{MTL}~\cite{koymans1990specifying} (Metric
+Temporal Logic over discrete time), \textbf{STL}~\cite{maler2004monitoring}
+(Signal Temporal Logic over continuous signals), and the
+\textbf{robust} interpretation of temporal logic over real-valued
+signals~\cite{donze2013breach}. The seven contracts Project Ghost
+ships do not require STL/MTL expressiveness --- they are
+quantifier-free predicates over discrete cycle indices --- but
+the STL community's contribution of \emph{robust semantics} is
+the conceptual ancestor of our quantitative FPB-v1/v2 contracts.
+
+For mechanical proof, we use \textbf{Lean 4}~\cite{moura2021lean4}
+(the type-theoretic prover, standard library only --- no
+\textbf{mathlib}~\cite{mathlib2024lean} dependency) for the
+partition theorem and the unbounded RLB-v1 lemmas. The
+\textbf{TLAPS}~\cite{cousineau2012tlaps} system (TLA+'s SMT-checked
+proof layer) is the natural alternative for the TLA+
+specifications in \texttt{docs/proofs/}, and the ADR-0038 outline
+explicitly targets it; we ship Lean 4 because it installs natively
+on Windows (TLAPS does not). The two routes are complementary:
+the Lean 4 evidence and the TLAPS outline together discharge the
+unbounded RLB-v1 theorem from independent angles.
+
+The statistical FPB-v2 contract draws on classical results:
+\textbf{Hoeffding}'s
+inequality~\cite{hoeffding1963inequalities} (distribution-free,
+two-sided bound on bounded random variables) and the
+\textbf{Clopper-Pearson}~\cite{clopper1934binomial} exact
+one-sided binomial CI. Neither is novel; the contribution is
+their integration into a verifier surface that exposes the
+sample-size / authority trade-off explicitly.
+
+For autonomous-systems integration, \textbf{Kress-Gazit et al.'s
+sensor-based temporal logic motion
+planning}~\cite{kress2007shielding} pioneered LTL synthesis from
+abstract specifications, and \textbf{Wongpiromsarn et al.}'s
+\textbf{receding-horizon TL
+planning}~\cite{wongpiromsarn2012receding} the online variant.
+\textbf{Abate et al.}'s \textbf{automated synthesis of provably
+safe digital controllers}~\cite{abate2020formal} closes the loop
+from spec to controller. All three are \emph{constructive}
+(synthesise a system that satisfies a spec); Ghost is
+\emph{verifying} (asserts that an existing run satisfies its
+contracts). The two approaches are complementary, not competing.
+
+For real-flight telemetry, we use the public
+\textbf{PX4 ULog}~\cite{px42024ulog} format and the
+\textbf{MCAP}~\cite{foxglove2022mcap} container; both are
+standard in the ROS/PX4 ecosystem.
 
 \subsection{Comparison matrix}
 \label{sec:comparison}
