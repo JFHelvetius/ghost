@@ -665,7 +665,7 @@ case 的 TLAPS 证明大纲在
    通道 byte-exact 可重现。
 3. **纯函数验证器。** 除了读取 MCAP 外没有 I/O；无全局状态；无
    random 源。
-4. **Hypothesis property tests。** ~50 个测试，每个属性 200+ 个
+4. **Hypothesis property tests。** ~130 个测试，每个属性 200+ 个
    生成的例子。
 5. **TLA+ 持续自检。** TLC 在每次推送时运行，并在任何不变式违
    反时阻塞构建。
@@ -690,7 +690,7 @@ case 的 TLAPS 证明大纲在
 
 ### 8.1 测试、CI 和机械验证
 
-1687 个测试通过，ruff + mypy strict + deptry clean，CI matrix 4
+1785 个测试通过，ruff + mypy strict + deptry clean，CI matrix 4
 个组合（ubuntu/windows × py 3.11/3.12），3 个 TLA+ 规范在持续 CI
 中。
 

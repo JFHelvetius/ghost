@@ -829,7 +829,7 @@ productor**. La superficie de reproducibilidad tiene cinco capas:
    asserta que los canales downstream son reproducibles byte-exact.
 3. **Verificador función-pura.** Sin I/O más allá de leer el MCAP;
    sin estado global; sin sources de random.
-4. **Hypothesis property tests.** ~50 tests con 200+ ejemplos
+4. **Hypothesis property tests.** ~130 tests con 200+ ejemplos
    generados por propiedad.
 5. **Self-check TLA+ continuo.** TLC corre en cada push y bloquea
    el build en cualquier violación de invariante.
@@ -856,7 +856,7 @@ JSONs reproducibles) consultar la versión inglesa.
 
 ### 8.1 Tests, CI y verificación mecánica
 
-1687 tests passing, ruff + mypy strict + deptry clean, CI matrix de
+1785 tests passing, ruff + mypy strict + deptry clean, CI matrix de
 4 combinaciones (ubuntu/windows × py 3.11/3.12), 3 specs TLA+ en
 CI continuo.
 

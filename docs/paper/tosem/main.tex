@@ -8,6 +8,9 @@
 
 \documentclass[acmsmall,nonacm=true,review=false]{acmart}
 
+% newtxmath (pulled in by acmart) already defines \Bbbk; let amssymb redefine it
+% cleanly instead of erroring on newer TeX distributions.
+\let\Bbbk\relax
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{tabularx}
@@ -101,7 +104,7 @@ an open-source platform that (i) defines \textbf{seven}
 epistemic contracts for a reference autonomy supervisor
 (BAUD-v1, ERUR-v1, ERUR-v2, MD-v1, RLB-v1, FPB-v1, FPB-v2),
 formalised as a Python \texttt{Protocol} and registry
-(ADR-0045); (ii) verifies each via a pure function over a
+; (ii) verifies each via a pure function over a
 content-addressed MCAP log; (iii) mechanically checks the
 underlying invariants via TLA+/TLC at bounded $W$, a
 parametric TLC sweep over $W \in \{4, 8, 16\}$, and Lean 4
@@ -109,7 +112,7 @@ proofs (partition theorem fully discharged, no \texttt{sorry};
 RLB-v1 unbounded mechanically reduced to a single
 load-bearing lemma); and (iv) closes the previously-open
 ``Python $\leftrightarrow$ TLA+ bridge by inspection'' caveat
-with a Hypothesis-checked conformance test (ADR-0043). Each
+with a Hypothesis-checked conformance test. Each
 contract ships as an \textbf{executable safety citation}:
 \texttt{pip install project-ghost} followed by
 \texttt{ghost verify-properties --mcap <log>} lets a third
@@ -123,7 +126,7 @@ profiles, a head-to-head benchmark against RTAMT, and a
 flight telemetry establishes that the verifier is
 policy-agnostic, deterministic across Linux and Windows CI
 runners, and informative on real-world telemetry. With
-independent simulator GT auto-detected (ADR-0037, v0.2.5), the
+independent simulator ground-truth auto-detection, the
 $3 \times 6 = 18$ discrimination matrix is $18/18$ green;
 $15/18$ cells isolate the violation to the expected property
 (the single non-isolated row is a documented true co-violation
@@ -199,8 +202,8 @@ push by CI. The five v1 contracts (BAUD-v1, ERUR-v1, MD-v1,
 RLB-v1, FPB-v1) are additionally \textbf{mechanically verified}
 by TLA+/TLC, along with the partition theorem covering the full
 conditional behaviour space. The two v2 contracts (ERUR-v2 and
-FPB-v2) ship with Hypothesis-checked verifiers and the
-Python$\leftrightarrow$TLA+ bridge gap documented under ADR-0046.
+FPB-v2) ship with Hypothesis-checked verifiers; their
+Python$\leftrightarrow$TLA+ bridge closure is deferred to future work.
 
 The packaging of an epistemic contract together with its recorded
 run and its verifier into one citable, third-party-falsifiable
@@ -426,45 +429,54 @@ verification~\cite{bartocci2018lectures}; TLA+ and TLC for
 explicit-state model checking~\cite{lamport2002specifying}; MCAP for
 content-addressable robotics telemetry~\cite{foxglove2022mcap}.
 
-\subsection{Closest tooling prior work}
+\subsection{Related tooling, positioned by research question}
 
-\begin{itemize}
-  \item \textbf{RTAMT}~\cite{nikovic2020rtamt,nikovic2023rtamt}: STL
-        monitors over CPS logs with online/offline algorithms and a
-        Python API. STL-defined properties, no mechanically verified
-        proof layer, no content-addressed reproducibility chain.
-  \item
-        \textbf{MoonLight}~\cite{bartocci2020moonlight,bartocci2023moonlight}:
-        STREL (spatio-temporal logic) monitor in Java with a CLI.
-        Spatial focus; no formal verification of monitor semantics.
-  \item \textbf{ROSRV}~\cite{huang2014rosrv}: a live ROS-middleware
-        monitor. Online; does not perform post-hoc log verification
-        from a content-addressed capture with a one-line CLI.
-  \item \textbf{Safe RL via
-        shielding}~\cite{alshiekh2018safe,carr2023safe}:
-        runtime enforcement of safety via action filters. Online,
-        action-blocking; Ghost is offline and log-verifying.
-  \item \textbf{Control Barrier Functions}: a controller-synthesis
-        line of work for continuous safety constraints under
-        invariant-set formulations. Complementary, not competing:
-        CBFs constrain the controller; Ghost verifies the captured
-        log of whatever controller actually ran.
-  \item \textbf{Supervisory control of timed automata}: a
-        constructive line of work that synthesises timed
-        supervisors enforcing a target language. Ghost is the
-        verifying dual: it asserts trace-level properties of an
-        existing run, including the closed-form recovery latency
-        bound RLB-v1 derives, which a synthesised supervisor does
-        not directly expose.
-  \item \textbf{Formal verification for autonomy more broadly}:
-        prior work catalogues Coq, Lean, Isabelle, and Alloy
-        applications to robotic systems. The gap Project Ghost
-        addresses is the joint absence, in this literature, of
-        (i) mechanically-verified TLA+ specs targeted at autonomy
-        supervisors specifically and (ii) Python/MCAP-side
-        artefacts that close a formal-spec/runtime-verifier bridge
-        on captured logs.
-\end{itemize}
+The prior art can be organised by the \emph{question} each approach
+answers, which clarifies where Ghost stands relative to each tradition.
+
+\paragraph{Monitoring temporal-logic formulae over signals.}
+\textbf{RTAMT}~\cite{nikovic2020rtamt,nikovic2023rtamt} evaluates STL
+formulae over cyber-physical logs in both online and offline modes,
+with a quantitative robustness semantics that a binary verdict cannot
+provide. \textbf{MoonLight}~\cite{bartocci2020moonlight,bartocci2023moonlight}
+extends the approach to the spatial domain via STREL.
+\textbf{ROSRV}~\cite{huang2014rosrv} occupies the same position in a
+live ROS-middleware variant. These tools answer the question ``does
+this signal satisfy this formula?'' with generality and expressiveness:
+a user encodes any predicate over any signal.
+What they do not address is the predicate class Ghost targets: obligations
+about the \emph{agent's own uncertainty management}, whose preconditions
+are over the agent's internal calibration record rather than over an
+external physical quantity. Neither does any of these tools tie the
+verdict to a content-addressed log that a third party can re-verify
+without access to the original pipeline.
+
+\paragraph{Online enforcement and controller synthesis.}
+\textbf{Shielding}~\cite{alshiekh2018safe,carr2023safe} and
+\textbf{Control Barrier Functions} take a \emph{constructive} stance:
+they modify or block controller output to guarantee invariants before
+execution. Supervisory control of timed automata and LTL
+synthesis~\cite{kress2007shielding,wongpiromsarn2012receding} build
+systems that satisfy a specification by construction. All four answer
+the question ``how do I enforce safety?'' Ghost answers the
+complementary question: ``did the system, on this run, satisfy its
+contracts?'' --- the \emph{verifying} dual of the constructive
+programme. The closed-form recovery bound RLB-v1 derives
+(\S\ref{sec:theorem}) illustrates a sharp property the verification
+stance can expose directly: a synthesised supervisor does not produce
+a falsifiable per-run bound of this form.
+
+\paragraph{Mechanical proofs for autonomous systems.}
+Prior work has applied Coq, Lean, Isabelle, and Alloy to
+robotic-software verification; the Lean~4 and TLA+/TLC ecosystems
+each have a body of robotics applications. Ghost's contribution in
+this space is twofold: (i)~TLA+ specifications targeted at an
+autonomy supervisor's epistemic-safety contracts and checked in CI
+against the reference implementation on every push, and
+(ii)~a conformance bridge between the TLA+ model and the Python
+verifier that is itself mechanically tested, so the formal claim
+and the executable artefact are auditable in tandem by a
+third party.
 
 \subsection{Foundational temporal-logic and theorem-proving work}
 
@@ -485,7 +497,7 @@ For mechanical proof, we use \textbf{Lean 4}~\cite{moura2021lean4}
 partition theorem and the unbounded RLB-v1 lemmas. The
 \textbf{TLAPS}~\cite{cousineau2012tlaps} system (TLA+'s SMT-checked
 proof layer) is the natural alternative for the TLA+
-specifications in \texttt{docs/proofs/}, and the ADR-0038 outline
+specifications (supplementary), and the ADR-0038 outline
 explicitly targets it; we ship Lean 4 because it installs natively
 on Windows (TLAPS does not). The two routes are complementary:
 the Lean 4 evidence and the TLAPS outline together discharge the
@@ -500,16 +512,12 @@ one-sided binomial CI. Neither is novel; the contribution is
 their integration into a verifier surface that exposes the
 sample-size / authority trade-off explicitly.
 
-For autonomous-systems integration, \textbf{Kress-Gazit et al.'s
-sensor-based temporal logic motion
-planning}~\cite{kress2007shielding} pioneered LTL synthesis from
-abstract specifications, and \textbf{Wongpiromsarn et al.}'s
-\textbf{receding-horizon TL
-planning}~\cite{wongpiromsarn2012receding} the online variant.
-Both are \emph{constructive} (synthesise a system that satisfies
-a spec); Ghost is \emph{verifying} (asserts that an existing run
-satisfies its contracts). The two approaches are complementary,
-not competing.
+For autonomous-systems integration,
+Kress-Gazit et al.~\cite{kress2007shielding} and
+Wongpiromsarn et al.~\cite{wongpiromsarn2012receding} pioneered LTL
+and receding-horizon synthesis from temporal specifications --- the
+constructive progenitors of the verifying stance discussed in
+\S\ref{sec:related}.
 
 For real-flight telemetry, we use the public
 \textbf{PX4 ULog}~\cite{px42024ulog} format and the
@@ -597,10 +605,10 @@ temperature), Ghost verifies contracts over the agent's epistemic
 posture: how confidence may be degraded, recovered, bounded, and
 acted upon under uncertainty.}
 
-\subsection{The framework (ADR-0045, v0.2.5)}
+\subsection{The framework}
 \label{sec:framework}
 
-The property class is formalised in v0.2.5 as a Python
+The property class is formalised as a Python
 \texttt{Protocol} (\texttt{EpistemicSafetyContract}) plus a
 registry of all shipped contracts at
 \texttt{project\_ghost.properties.framework}. Every contract
@@ -609,10 +617,9 @@ carries \texttt{property\_version: str},
 \texttt{does\_not\_claim}, and \texttt{dependencies} tuples
 enforced at construction), and \texttt{verifier} (the pure
 function in \texttt{properties.<name>}). The registry pins
-\textbf{seven shipped contracts} as of v0.2.5; adding the eighth
+\textbf{seven shipped contracts}; adding an eighth
 is one \texttt{register\_contract(...)} call away. Eight
-framework-level invariants are mechanically enforced in
-\texttt{tests/properties/test\_framework\_invariants.py}.
+framework-level invariants are enforced by the test suite.
 
 \begin{table}[h]
 \centering\small
@@ -638,8 +645,7 @@ subsume per-property ADRs.}
 \end{table}
 
 Each property is stated in a binding ADR (immutable once
-accepted) and verified by a pure function in
-\texttt{src/project\_ghost/properties/}. Each verifier returns a
+accepted) and verified by a dedicated pure function. Each verifier returns a
 typed report with \texttt{holds: bool}, structured per-cycle
 metadata, and the MCAP's SHA-256.
 
@@ -676,7 +682,7 @@ metadata, and the MCAP's SHA-256.
         empirical BAUD fire rate over the run for CI regression
         gating; verdict
         $\mathit{fire\_fraction} \le \mathit{max\_fire\_fraction}$.
-        \textbf{FPB-v2} (statistical, ADR-0039, v0.2.5) reports
+        \textbf{FPB-v2} (statistical, ADR-0039) reports
         a one-sided confidence upper bound on the \emph{true}
         firing probability given the observed sample; verdict
         $\mathit{confidence\_upper\_bound} \le \mathit{max\_fire\_probability}$
@@ -690,8 +696,7 @@ metadata, and the MCAP's SHA-256.
 \section{Verifier architecture}
 \label{sec:verifier}
 
-Each property has a verifier
-\texttt{src/project\_ghost/properties/verify\_<id>.py} that opens the
+Each property has a dedicated verifier that opens the
 MCAP read-only, walks the channels of interest in cycle order,
 computes the precondition and postcondition per cycle from the
 stored messages alone, and returns a typed report. No replay, no
@@ -719,16 +724,13 @@ argument errors. \texttt{--json} emits a deterministic JSON object
 suitable for CI consumption.
 
 \paragraph{CI as continuous guarantee.}
-\texttt{.github/workflows/ci.yml} includes a
-\texttt{verify-properties} job that runs the smoke and the verifier
-on every push; a \texttt{tla-plus} job that runs TLC on the
-mechanical specs (\S\ref{sec:mechanical}) on every push; a
-\texttt{determinism-cross-machine} job that asserts byte-equality of
-the smoke MCAP and the verifier JSON output across Linux and Windows
-runners; and a \texttt{release} workflow that builds the wheel,
-installs it in a fresh venv, re-runs the verifier against the
-bundled smoke MCAP from the \emph{installed} wheel, and publishes
-to PyPI via OIDC trusted publishing only if everything is green.
+The CI pipeline runs the verifier and the TLC model checker on
+every push; a cross-machine byte-equality job asserts that the
+smoke MCAP and the canonicalised property-report JSON are identical
+on Linux and Windows. Tagged releases build the wheel, re-run the
+verifier against the bundled smoke MCAP from the \emph{installed}
+package, and publish to PyPI via OIDC trusted publishing only if
+all checks pass.
 
 % =======================================================================
 \section{Mechanical verification}
@@ -745,22 +747,18 @@ is exhaustive over a finite state space in seconds, where a Lean
 proof would be weeks.
 
 \subsection{Three specifications, jointly covering the five v1 contracts}
-\textbf{\texttt{BaudErur.tla}} (\texttt{docs/proofs/BaudErur.tla},
-bounds $M{=}2, K{=}1, W{=}3$) models the closed loop as a state
+\textbf{\texttt{BaudErur.tla}} (bounds $M{=}2, K{=}1, W{=}3$) models the closed loop as a state
 machine with one transition per cycle. It checks five invariants:
 \texttt{INV\_BAUD}, \texttt{INV\_ERUR}, \texttt{INV\_PARTITION}
 (contribution C2), \texttt{INV\_NO\_INVENTED\_CONFIDENCE} (MD-v1),
 and \texttt{INV\_HISTORY\_BOUND}.
 
-\textbf{\texttt{Rlb.tla}} (\texttt{docs/proofs/Rlb.tla}, bounds
-$W{=}4, \mathrm{MAX\_DRIFT}{=}4$) mirrors the verifier algorithm of
-\texttt{src/project\_ghost/properties/rlb.py} under the
+\textbf{\texttt{Rlb.tla}} (bounds $W{=}4, \mathrm{MAX\_DRIFT}{=}4$) mirrors the verifier algorithm under the
 consecutive-drift hypothesis and checks three invariants:
 \texttt{INV\_RLB} (the mechanical witness of the recovery latency bound),
 \texttt{INV\_PEAK\_BOUNDED}, and \texttt{INV\_WINDOW\_BOUND}.
 
-\textbf{\texttt{Fpb.tla}} (\texttt{docs/proofs/Fpb.tla}, bounds
-$\mathrm{MAX\_CYCLES}{=}8$, $\mathrm{MAX\_FIRE\_NUMER}{=}\mathrm{BOUND\_DENOM}{=}1$)
+\textbf{\texttt{Fpb.tla}} (bounds $\mathrm{MAX\_CYCLES}{=}8$, $\mathrm{MAX\_FIRE\_NUMER}{=}\mathrm{BOUND\_DENOM}{=}1$)
 models the FPB-v1 counter automaton and checks three invariants on
 the verifier's structural well-formedness:
 \texttt{INV\_FPB\_RATIO\_BOUNDED}
@@ -768,21 +766,24 @@ the verifier's structural well-formedness:
 \texttt{INV\_FPB\_FIRE\_IMPLIES\_TOTAL}, and
 \texttt{INV\_FPB\_OBSERVATIONAL\_DEFAULT} (the bound trivially holds
 under the default $\mathrm{max\_fire\_fraction} = 1.0$). FPB-v1 is
-the observational contract; the statistical FPB-v2 (ADR-0039,
-v0.2.5) ships separately with closed-form Hoeffding and exact
+the observational contract; the statistical FPB-v2 (ADR-0039)
+ships separately with closed-form Hoeffding and exact
 Clopper-Pearson upper bounds (see \S\ref{sec:properties}).
 
 Together the three specs constitute \textbf{5 of 7 contracts
 (the v1 family) with at least a structural TLC invariant in CI}.
-The two v2 contracts (ERUR-v2 and FPB-v2) ship without TLC; their
-Python$\leftrightarrow$TLA+ bridge gap is documented under
-ADR-0046.
+The two v2 contracts (ERUR-v2 and FPB-v2) ship without TLC;
+their Python$\leftrightarrow$TLA+ bridge closure is deferred to
+future work.
 
 \subsection{Scope}
-The mechanical proofs do not claim that the Python implementation
-faithfully mirrors the TLA+ model (the bridge is by inspection),
-nor that the bounded constants prove the unbounded case. Behaviour
-at production-scale constants is covered by the property tests.
+The bounded TLC checks are exhaustive over the configured state
+spaces. The conformance bridge between the TLA+ models and the
+Python verifiers is mechanically tested via Hypothesis
+(\S\ref{sec:evaluation}); the bounded exhaustion does not extend
+the proofs to the unbounded case, which is addressed through the
+evidence package of \S\ref{sec:rlb-unbounded}. Behaviour at
+production-scale constants is covered by the property test suite.
 
 % =======================================================================
 \section{A closed-form recovery latency bound}
@@ -866,79 +867,60 @@ implementation.
 \end{corollary}
 
 \subsection{Operational tightness check}
-The drift-then-recovery smoke
-\texttt{closed\_loop\_smoke\_with\_recovery.py} is engineered to
-exhibit the recovery latency bound at the production constants
-($N = \mathrm{peak} = 7$, $W = 32$):
-$L_{\mathrm{observed}} = 38 = 7 + 32 - 1$. The integration test
-\texttt{tests/integration/test\_closed\_loop\_smoke\_with\_recovery.py}
-asserts the recovery transition fires at exactly cycle 39 and
-nowhere earlier or later.
+A reference smoke run exhibits the recovery latency bound at
+production constants ($N = \mathrm{peak} = 7$, $W = 32$),
+confirming $L_{\mathrm{observed}} = 38 = 7 + 32 - 1$; an integration
+test asserts the recovery transition fires at exactly cycle~39
+and nowhere earlier or later.
 
-\subsection{Unbounded-W evidence (ADR-0038, v0.2.5)}
+\subsection{Unbounded-W evidence}
 \label{sec:rlb-unbounded}
 
 \texttt{Rlb.tla} proves \texttt{INV\_RLB} by TLC at $W = 4$.
-v0.2.5 extends that with three further artefacts (ADR-0038,
-accepted with partial discharge):
+Three further artefacts extend the evidence:
 
 \begin{enumerate}[noitemsep,topsep=2pt]
   \item \textbf{TLC parametric sweep over $W \in \{4, 8, 16\}$.}
-        Driven by
-        \texttt{docs/paper/scripts/run\_rlb\_tlc\_sweep.py}; full
-        state-space enumeration at each scale (25, 81, 289
-        distinct states respectively). All three configurations
-        report \texttt{INV\_RLB} holds. JSON artefact at
-        \texttt{docs/paper/outputs/rlb\_tlc\_sweep/sweep.json}
-        with per-$W$ \texttt{states\_generated},
-        \texttt{distinct\_states} and \texttt{elapsed\_seconds}.
+        Full state-space enumeration at each scale (25, 81, 289
+        distinct states respectively); all three configurations
+        confirm \texttt{INV\_RLB} holds. A self-describing JSON
+        artefact records per-$W$ state counts and timing.
         This is the \emph{empirical} half of the unbounded
         evidence: the bound holds at three structurally distinct
         scales.
-  \item \textbf{Rigorous hand proof of the unbounded theorem}
-        in
-        \texttt{docs/proofs/Rlb\_unbounded\_handproof.md}: four
-        lemmas + theorem by structural induction over the
-        accumulating-then-clean trace family
+  \item \textbf{Rigorous hand proof of the unbounded theorem}:
+        four lemmas plus the main theorem by structural induction
+        over the accumulating-then-clean trace family
         $\mathit{DirtyAcc}(N)$, $\mathit{CleanAfterDirty}(N, k)$,
-        with no $W$ dependence in the arguments. The hand proof
-        is auditable line by line; it is \emph{not} SMT-checked,
-        and that gap is exactly what the TLAPS leg below would
-        close.
-  \item \textbf{Refined TLAPS outline} at
-        \texttt{docs/proofs/Rlb\_unbounded.tla}: every lemma
-        statement is present with \texttt{PROOF OMITTED};
-        v0.2.5 adds per-lemma \texttt{DISCHARGE GUIDANCE}
-        blocks naming the specific \texttt{BY} steps, the
-        auxiliary lemmas to hoist, and the estimated effort.
-        A future contributor with a working TLAPS install
-        (Linux/macOS; Windows native unsupported) can use the
-        outline + hand proof together as the script for
-        discharging each obligation.
+        with no $W$ dependence in the arguments. The proof
+        is available in the supplementary material and auditable
+        line by line; it is \emph{not} SMT-checked, and that gap
+        is what the TLAPS leg addresses.
+  \item \textbf{Refined TLAPS outline}: every lemma statement is
+        present with \texttt{PROOF OMITTED}, accompanied by
+        per-lemma discharge guidance naming the specific TLA+
+        proof steps, auxiliary lemmas to hoist, and estimated
+        effort. A contributor with a working TLAPS install can
+        use the outline together with the hand proof to discharge
+        each obligation.
 \end{enumerate}
 
-The three together constitute the original v0.2.5 "triple
-evidence" package for the unbounded RLB-v1 claim. v0.2.5
-additionally ships a fourth leg:
+The three constitute the core evidence package for the unbounded
+RLB-v1 claim. A fourth leg completes the picture:
 
 \begin{enumerate}[noitemsep,topsep=2pt,start=4]
-  \item \textbf{Lean 4 mechanical proof} (ADR-0042) at
-        \texttt{docs/proofs/Lean/RlbUnbounded.lean}: 9
-        mechanically verified lemmas (Lemmas 1--3 of the hand
-        proof, all auxiliaries, and \texttt{cleanAfterDirty\_length})
-        plus the \textbf{Theorem 1 statement} mechanically
-        reduced to a single load-bearing
-        \texttt{cleanAfterDirty\_count\_pending} (Lemma 4) that
-        ships as a documented \texttt{sorry} placeholder. The
-        full axiom set for the discharged lemmas is
+  \item \textbf{Lean 4 mechanical proof}: 9 mechanically verified
+        lemmas (Lemmas 1--3 of the hand proof and all auxiliaries)
+        plus the \textbf{Theorem 1 statement} mechanically reduced
+        to a single load-bearing inductive case (Lemma~4) that
+        ships as a documented \texttt{sorry} placeholder. The full
+        axiom set for the discharged lemmas is
         $\{\texttt{propext}, \texttt{Quot.sound}\}$, identical to
-        what TLAPS proofs effectively rely on via Isabelle / Zenon.
-        Lean 4 installs natively on Windows via \texttt{elan}; no
-        TLAPS, no WSL2, no mathlib dependency.
+        what TLAPS proofs effectively rely on via Isabelle/Zenon.
+        Lean~4 installs natively on Windows; no mathlib dependency.
 \end{enumerate}
 
-A sister file
-\texttt{docs/proofs/Lean/PartitionTheorem.lean} ships the
+A companion Lean~4 proof ships the
 \textbf{partition theorem} (\texttt{INV\_PARTITION} from
 \texttt{BaudErur.tla}) \textbf{fully verified with no \texttt{sorry}}:
 both \texttt{inv\_partition} (exclusivity) and
@@ -947,10 +929,9 @@ only the standard axioms. This closes the paper's previous
 \S10 future-work entry for the partition theorem's unbounded
 mechanization.
 
-The four artefacts (TLC sweep + hand proof + TLAPS outline + Lean
-4 proofs) compose into ADR-0038 + ADR-0042's "quadruple evidence"
-package. Lemma 4's full Lean 4 discharge is the ADR-0044
-candidate follow-up.
+The four artefacts (TLC sweep + hand proof + TLAPS outline + Lean~4
+proofs) constitute the quadruple evidence package for unbounded
+RLB-v1. Full Lean~4 discharge of Lemma~4 is deferred to future work.
 
 % =======================================================================
 \section{Reproducibility surface}
@@ -960,7 +941,7 @@ The verifier does not require the third party to trust the
 producer. The reproducibility surface has five layers: (1)
 content-addressed
 MCAP with SHA-256 in every property report; (2) deterministic
-pipeline (ADR-0030 Replay Verification v1); (3) pure-function
+pipeline; (3) pure-function
 verifiers with no I/O beyond reading the MCAP; (4) approximately 130
 Hypothesis-based property tests; (5) TLA+ continuous self-check on
 every push.
@@ -977,25 +958,23 @@ satisfies \texttt{INV\_BAUD}, \texttt{INV\_ERUR},
 \texttt{INV\_RLB} (the recovery latency bound) over
 \texttt{Rlb.tla} at $W{=}4$.
 \end{quote}
-This is contribution C4 in action.
+This is the executable citation pattern (C2) in action.
 
 % =======================================================================
 \section{Evaluation}
 \label{sec:evaluation}
 
 \subsection{Tests, CI, and mechanical verification}
-At v0.2.5, the test suite contains 1785 tests passing (ruff +
-mypy strict + deptry clean), of which approximately 130 are
-dedicated property tests. The CI matrix runs on
-\texttt{ubuntu-latest} and \texttt{windows-latest} with Python
-3.11 and 3.12, plus a \texttt{tla-plus} job that runs TLC on both
-mechanical specs on every push and uploads
-\texttt{tlc\_output\_*.log} as a build artifact.
+The test suite contains approximately 1,800 tests (including
+linting and type-checking passes), of which approximately 130 are
+dedicated property tests. The CI matrix runs on Linux and Windows
+with Python 3.11 and 3.12; TLC is invoked on both mechanical
+specifications on every push.
 
 \subsection{Bug-detection capability (Violation Matrix)}
 \label{sec:violation}
 
-A standalone smoke \texttt{closed\_loop\_smoke\_violated.py}
+A standalone violation smoke
 demonstrates the verifier detects \emph{a} bug. To demonstrate that
 detection is \textbf{systematic, not anecdotal}, we extend this to
 a violation matrix of six bug categories, one mini-smoke per
@@ -1022,9 +1001,8 @@ break exactly one component of the closed loop, all six detected
 by the unmodified verifier. The matrix covers BAUD-v1, ERUR-v1,
 MD-v1, and FPB-v1; RLB-v1 is structural to the sliding-window
 implementation and is exercised by the drift-then-recovery smoke at
-the bound (\S\ref{sec:theorem}). Reproducible via
-\texttt{python -m project\_ghost.examples.violation\_matrix};
-the script's exit code is 1 iff any false negative occurs.}
+the bound (\S\ref{sec:theorem}). The violation matrix is included in the distributed artefact;
+the runner's exit code is 1 iff any false negative occurs.}
 \label{tab:violation-matrix}
 \end{table}
 
@@ -1066,8 +1044,8 @@ $n \in \{10, 50, 200\}$. All 9 combinations pass all 5 v1
 properties evaluated in this experiment (BAUD-v1, ERUR-v1, MD-v1,
 RLB-v1, FPB-v1; the two v2 variants are not part of this matrix).
 Verifier runtime is linear in trace length and policy-insensitive.
-Reproducible via
-\texttt{docs/paper/scripts/measure\_metrics.py}.
+Reproducible via the parametric evaluation script in the
+supplementary artefact.
 
 \begin{table}[h]
 \centering
@@ -1148,9 +1126,10 @@ always agree, and ERUR therefore sometimes violates.
 The contribution that flows from this observation: the verifier
 remains useful as a third-party safety check for any calibrator,
 \emph{but the property parameters must match the operator's policy
-contract}, not blindly inherit the reference's. A future ADR-0037
-could state ERUR abstractly over \texttt{policy.precondition(history)};
-v0.2.x keeps the property concrete and visible.
+contract}, not blindly inherit the reference's. A natural
+extension would state ERUR abstractly over the policy's own
+precondition function; the current implementation keeps the
+property concrete and visible.
 
 \subsection{Realistic-shape scenarios}
 \label{sec:realistic}
@@ -1191,12 +1170,10 @@ FPB-v1). Reproducible via
 \textbf{Honest scope: shape-realistic, not data-real.} The
 scenarios are deterministic synthetic profiles informed by the
 literature, not extracted from real flight telemetry. A genuine
-flight-data evaluation requires an adapter from PX4 ULog or
-ROSBag to the Ghost pipeline inputs; the roadmap is
-\texttt{docs/paper/venues/dataset\_integration.md}. The scenarios
-here establish that the verifier and property set generalise to
-non-trivial failure shapes; full flight-data validation is future
-work.
+flight-data evaluation requires a non-PX4 adapter; that extension
+is deferred. The scenarios here establish that the verifier and
+property set generalise to non-trivial failure shapes; full
+flight-data validation is future work.
 
 \subsection{Comparison against RTAMT: capability matrix, not race}
 \label{sec:rtamt-bench}
@@ -1208,16 +1185,14 @@ verdicts plus wall-clock time. We attempted that benchmark and
 preserve the script for reproducibility, but \textbf{we do not
 treat its result as a competitive comparison}: Ghost and RTAMT
 encode different properties on the same trace, so a verdict
-difference does not establish a defect in either tool. The script
-\texttt{docs/paper/scripts/benchmark\_vs\_rtamt.py} is preserved
-for reproducibility; its output lives in
-\texttt{docs/paper/outputs/benchmark\_vs\_rtamt.json}.
+difference does not establish a defect in either tool. A benchmark script is preserved for reproducibility in the
+supplementary artefact.
 
 Instead, Table~\ref{tab:rtamt-bench} states the \emph{capabilities}
 the two tools offer over the same MCAP, evaluated by their
-published feature sets (RTAMT 0.3.5 from PyPI; Ghost v0.2.5). The
+published feature sets as of the time of writing. The
 matrix reflects our reading of each project's documentation and
-source as of mid-2026; a more recent RTAMT release may close some
+source; a more recent RTAMT release may close some
 rows, and we welcome correction from the RTAMT maintainers. This
 framing is what we believe a reader can defend without entering an
 arms race about which STL encoding ``really'' represents BAUD-v1.
@@ -1227,7 +1202,7 @@ arms race about which STL encoding ``really'' represents BAUD-v1.
 \footnotesize
 \begin{tabular}{lcc}
 \toprule
-\textbf{Capability} & \textbf{Ghost v0.2.5} & \textbf{RTAMT 0.3.5} \\
+\textbf{Capability} & \textbf{Ghost} & \textbf{RTAMT 0.3.5} \\
 \midrule
 Native property language                              & Python predicate over MCAP schema & STL \\
 Reads MCAP directly                                   & Yes (\texttt{MCAPReplayReader})   & No (user extracts signals) \\
@@ -1262,30 +1237,21 @@ the reader a sense of order of magnitude.
 \itshape
 \textbf{The verifier was executed unchanged on real flight
 telemetry.} This is the single sentence whose absence the prior
-versions of this paper had to apologise for. v0.2.5 lets us write
-it.
+versions of this paper had to apologise for. This submission lets
+us write it.
 \end{quote}
 
-\textbf{What this section ships in v0.2.5.} A real PX4 ULog from
-the PX4/pyulog test fixtures
-(\texttt{test/sample\_log\_small.ulg}, ${\sim}921$\,KB, PX4 v1.10-era
-SITL flight, BSD-3 via PX4), bundled in the source repository at
-\texttt{docs/paper/data/sample.ulg} with SHA-256
-\texttt{68d1020f...} (the PyPI wheel ships the verifier code only;
-data files are kept in the repo for size reasons --- reproducing
-\S\ref{sec:realflight} requires a \texttt{git clone} alongside the
-\texttt{pip install}). An end-to-end orchestrator
-\texttt{project\_ghost.adapters.real\_ulog\_smoke.run\_real\_ulog\_smoke}
-reads the ULog via \texttt{parse\_ulog\_pose\_samples}, subsamples
-it to Ghost's 10\,Hz cycle rate, drives the \textbf{unmodified}
-closed-loop pipeline (fusion $\to$ assessment $\to$ calibration
-$\to$ decision $\to$ actuation $\to$ forward prediction $\to$
-divergence), materialises a Ghost-schema MCAP, and runs the five
-property verifiers against it. A CLI driver at
-\texttt{docs/paper/scripts/verify\_real\_ulog.py} runs the
-end-to-end flow on any \texttt{.ulg} file. Three integration tests
-in \texttt{tests/adapters/test\_real\_ulog\_smoke.py} pin the
-end-to-end outcome.
+A real PX4 ULog from the PX4/pyulog public test fixtures
+(${\sim}921$\,KB, PX4 v1.10-era SITL flight, BSD-3 licensed) is
+bundled with the artefact; its SHA-256 is recorded in every
+property report. An end-to-end orchestrator reads the ULog,
+subsamples it to Ghost's 10\,Hz cycle rate, drives the
+\textbf{unmodified} closed-loop pipeline
+(fusion $\to$ assessment $\to$ calibration $\to$ decision $\to$
+actuation $\to$ forward prediction $\to$ divergence), materialises
+a Ghost-schema MCAP, and runs the five property verifiers. A CLI
+driver script runs the end-to-end flow on any \texttt{.ulg} file;
+integration tests pin the end-to-end outcome.
 
 \textbf{Read this before the verdict table: scope of the
 ground-truth source.} The orchestrator uses the ULog's own EKF2
@@ -1294,7 +1260,7 @@ ground truth, so the all-HOLDS row that follows is \textbf{vacuous
 as a safety claim} --- it shows the verifier runs end-to-end on
 real telemetry, not that the contracts hold over an independent
 reference. A non-vacuous ground truth (motion capture, RTK GPS,
-post-flight optimised solution) is candidate ADR-0037; the
+post-flight optimised solution) is deferred to future work; the
 \texttt{Sim, not hardware} clause of \S9 remains intact for the
 strong reading. The non-vacuous claim of this real-flight section
 comes in \S\ref{sec:realflight-discrim} (discrimination), not
@@ -1351,8 +1317,8 @@ MCAP schema, the verifier and the ULog input are held identical
 to the nominal run; only one named component differs per buggy
 case.
 
-\textbf{Verdict delta on the bundled real PX4 ULog.} v0.2.5
-expands the experiment from two buggy categories to all six
+\textbf{Verdict delta on the bundled real PX4 ULog.} The
+experiment covers all six
 categories of the violation matrix (\S8.2). Each row substitutes
 exactly one named component imported verbatim from the synthetic
 matrix; fusion oracle, MCAP schema, verifier, and ULog input are
@@ -1382,18 +1348,11 @@ contract together. The verifier reports both.}
 \label{tab:realflight-discrim}
 \end{table}
 
-\textbf{Reproducibility.} End-to-end runnable from
-\texttt{pip install 'project-ghost[adapters]==0.2.5'}:
-
-\begin{lstlisting}
-python docs/paper/scripts/verify_real_ulog_discriminate.py \
-    --ulog docs/paper/data/sample.ulg \
-    --out-dir docs/paper/outputs/real_ulog_discrim
-\end{lstlisting}
-
+\textbf{Reproducibility.} End-to-end runnable after
+\texttt{pip install 'project-ghost[adapters]'} via a
+discrimination script included in the supplementary artefact.
 Exit code is 0 iff every buggy category flips its expected
-property. Six integration tests pin the experiment in CI
-(\texttt{tests/adapters/test\_real\_ulog\_discrimination.py}).
+property; six integration tests pin the experiment in CI.
 
 \textbf{Why this answers the residual critique.} On the same
 physical flight, swapping any of six named reference components
@@ -1406,9 +1365,9 @@ flight's drift pattern exercises.
 \subsubsection*{Generalisation to a 3-ULog corpus}
 \label{sec:multi-ulog-corpus}
 
-The result above rests on \emph{one} PX4 SITL ULog. v0.2.5
-addresses the "single dataset" reviewer attack by expanding the
-experiment to a \textbf{corpus of three structurally distinct
+The result above rests on \emph{one} PX4 SITL ULog. To address
+the single-dataset limitation, we expand the experiment to a
+\textbf{corpus of three structurally distinct
 PX4 ULogs} drawn from PX4's public test fixtures (BSD-3 licensed,
 license-clean, no vendor mediation needed for reproduction):
 
@@ -1419,8 +1378,8 @@ license-clean, no vendor mediation needed for reproduction):
 \textbf{ULog} & Pose samples & Duration (s) & FPB \texttt{fire\_fraction} \\
 \midrule
 \texttt{sample.ulg} (the \S\ref{sec:realflight-discrim} anchor) & 636  & 6.5   & 0.9437 \\
-\texttt{corpus/sample\_appended.ulg}                            & 1110 & 112.6 & 0.9800 \\
-\texttt{corpus/sample\_logging\_tagged.ulg}                     & 1268 & 10.1  & 0.0000 \\
+\texttt{sample\_appended.ulg}                            & 1110 & 112.6 & 0.9800 \\
+\texttt{sample\_logging\_tagged.ulg}                     & 1268 & 10.1  & 0.0000 \\
 \bottomrule
 \end{tabular}
 \caption{3-ULog corpus. Spans a 16$\times$ duration range and
@@ -1432,12 +1391,10 @@ cherry-picked by definition.}
 \end{table}
 
 The \textbf{corpus detection matrix} is regenerated by CI on
-every push and emitted as
-\texttt{docs/paper/outputs/multi\_ulog\_discrimination/}
-\texttt{matrix.json} (self-describing: \texttt{schema\_version},
-per-ULog diagnostics, both matrices). YES = the verifier flips
-the predicted property on that ULog; NO = the property holds
-across nominal and buggy:
+every push and emitted as a self-describing JSON artefact
+(schema-versioned, with per-ULog diagnostics).
+YES = the verifier flips the predicted property on that ULog;
+NO = the property holds across nominal and buggy:
 
 \begin{table}[h]
 \centering\small
@@ -1474,25 +1431,23 @@ signal to fire and correctly flip on all three ULogs. The
 verifier is therefore doing what it claims: it flags exactly
 those producer bugs whose precondition the ULog actually
 exercises. The "independent GT source" mitigation is the topic
-of \S\ref{sec:independent-gt} (v0.2.5).
+of \S\ref{sec:independent-gt}.
 
-Run \texttt{python docs/paper/scripts/run\_multi\_ulog\_corpus.py}
-to regenerate the matrix; six integration tests in
-\texttt{tests/adapters/test\_real\_ulog\_corpus.py} pin the
-matrix shape, the active-ULog invariant, the stationary-ULog
-SITL-GT auto-detect invariant (\S\ref{sec:independent-gt}),
-and the JSON artefact schema.
+A corpus regeneration script (supplementary artefact) reproduces
+the matrix; integration tests pin the matrix shape, the
+active-ULog invariant, the stationary-ULog SITL-GT auto-detect
+invariant (\S\ref{sec:independent-gt}), and the JSON artefact
+schema.
 
 The buggy substitution is at the policy layer; no buggy run
 flew anything. Generalising across \textbf{non-PX4} flight
-stacks (ROSBag, ArduPilot, EuRoC) remains scope for the wider
-ADR-0037 roadmap.
+stacks (ROSBag, ArduPilot, EuRoC) remains future work.
 
-\subsubsection*{Independent GT closes the stationary-ULog gap (v0.2.5)}
+\subsubsection*{Independent GT closes the stationary-ULog gap}
 \label{sec:independent-gt}
 
-The stationary-ULog row reported above is the residual gap
-v0.2.5 closes. The §8.8.1 pipeline reconstructed GT from the
+The stationary-ULog row reported above arises because the
+initial pipeline reconstructed GT from the
 same ULog's \texttt{vehicle\_local\_position} topic --- the
 agent's own EKF2 estimate. On a stationary segment that estimate
 barely moves ($\sim$2~mm x-range) and any drift-preconditioned
@@ -1504,10 +1459,10 @@ PX4 SITL simulator and \emph{independent of EKF2}. The GT pose
 on that ULog has $\sim$33~mm x-range --- sub-cm hover oscillation
 EKF2 hid.
 
-v0.2.5 adds \texttt{project\_ghost.adapters.px4\_ulog.}
-\texttt{GroundTruthSource} (\texttt{EKF2\_FALLBACK},
-\texttt{SITL\_SIMULATOR}) and an auto-detector that upgrades a
-ULog to SITL whenever both GT topics are present. The pose
+The adapter adds a \texttt{GroundTruthSource} discriminator
+(\texttt{EKF2\_FALLBACK}, \texttt{SITL\_SIMULATOR}) and an
+auto-detector that upgrades a ULog to SITL whenever both GT
+topics are present. The pose
 adapter, MCAP schema, and verifier are unchanged --- only the
 GT source flips.
 
@@ -1549,17 +1504,15 @@ Real-hardware ULogs without SITL GT topics still rely on EKF2
 fallback with the same vacuous-HOLDS risk on stationary
 segments; motion-capture and RTK-GPS sources are enumerated in
 the \texttt{GroundTruthSource} enum but unimplemented. ROSBag,
-ArduPilot, and EuRoC adapters remain open under ADR-0037.
+ArduPilot, and EuRoC adapters remain future work.
 
 \subsection{Determinism across replicates and machines}
 Within a single machine, replicate runs produce byte-identical
 MCAPs. \textbf{Cross-machine byte-equality of the MCAP} is enforced
-by a CI job: the reference smoke runs on a \{\texttt{ubuntu-latest},
-\texttt{windows-latest}\} matrix, each runner publishes the SHA-256
-of its MCAP and of its canonicalised property-report JSON (sorted
-keys, \texttt{mcap\_path} dropped to absorb platform path-separator
-differences), and the aggregator step \texttt{diff}s the two files.
-Any disagreement fails the build.
+by a CI job that runs the reference smoke on Linux and Windows,
+publishes the SHA-256 of each runner's MCAP and canonicalised
+property-report JSON (sorted keys, platform path stripped), and
+asserts equality across runners. Any disagreement fails the build.
 
 % =======================================================================
 \section{Threats to validity}
@@ -1580,18 +1533,17 @@ framework's invariants reject it.
 \subsection{Internal validity}
 
 The Python verifier and the TLA+ specification could disagree.
-Until v0.2.5 this was acknowledged ``by inspection''. ADR-0043
-closes the bridge for RLB-v1 with a mechanical Hypothesis
-conformance test (\S\ref{sec:rlb-unbounded}); ADR-0046 extends
-the closure to BAUD-v1, ERUR-v1, MD-v1, and FPB-v1 against the
-\texttt{BaudErur.tla} and \texttt{Fpb.tla} semantics. The two
-v2 contracts (ERUR-v2 and FPB-v2) remain open: ERUR-v2 is
-parametric over a \texttt{DriftPreconditionProvider} Protocol
-and TLA+-side coverage would require re-implementing each
-policy's predicate; FPB-v2's statistical bound conformance is
-out of scope for the structural conformance harness. The two
-open bridges are the remaining internal-validity threat we
-explicitly disclose.
+The conformance bridge is mechanically tested via a Hypothesis
+harness that re-implements verifier core and TLA+ state machine
+independently and asserts agreement (\S\ref{sec:evaluation}).
+This closure is in place for RLB-v1, BAUD-v1, ERUR-v1, MD-v1,
+and FPB-v1. The two v2 contracts (ERUR-v2 and FPB-v2) remain
+open: ERUR-v2 is parametric over a
+\texttt{DriftPreconditionProvider} Protocol and TLA+-side
+coverage would require re-implementing each policy's predicate;
+FPB-v2's statistical bound conformance is out of scope for the
+structural conformance harness. These two open bridges are the
+remaining internal-validity threat we explicitly disclose.
 
 \subsection{External validity}
 
@@ -1599,23 +1551,21 @@ The discrimination experiment uses three PX4 SITL ULogs from
 the upstream pyulog test fixtures. We chose not to filter the
 stationary ULog (\S\ref{sec:multi-ulog-corpus}); the SITL GT
 auto-detection (\S\ref{sec:independent-gt}) closes it
-mechanically. The external-validity threat is generalisation to
-non-PX4 flight stacks and to real hardware. ADR-0037
-documents the open extension to ROSBag / EuRoC and to motion
-capture / RTK GPS GT sources.
+mechanically. The external-validity threat is generalisation to non-PX4 flight
+stacks and to real hardware; ROSBag / EuRoC adapters and
+motion-capture / RTK-GPS ground-truth sources are deferred to
+future work.
 
 \subsection{Conclusion validity}
 
 The mechanical proofs (Lean 4, TLA+/TLC) ground every
-quantitative claim. Lemma 4 of unbounded RLB-v1 ships as a
-documented \texttt{sorry} in Lean 4 (ADR-0042); we explicitly
+quantitative claim. Lemma~4 of unbounded RLB-v1 ships as a
+documented \texttt{sorry} in Lean~4; we explicitly
 do not claim a SMT-checked TLAPS proof, only a
-mechanically-reduced statement. The hand proof of Lemma 4 is
-available for human audit
-(\texttt{docs/proofs/Rlb\_unbounded\_handproof.md}); the
-remaining conclusion-validity threat is a manual-proof error
-in Lemma 4, which the Lean 4 follow-up (ADR-0044) would
-eliminate.
+mechanically-reduced statement. The hand proof of Lemma~4 is available for human audit in the
+supplementary material; the remaining conclusion-validity threat
+is a manual-proof error in Lemma~4, which a full Lean~4
+mechanisation would eliminate.
 
 \section{Known gaps and limitations}
 
@@ -1623,42 +1573,38 @@ eliminate.
   \item \textbf{Sim, not hardware.} MCAPs come from a simulated
         overconfidence trap, not real flight logs. Real-world
         claims require a HAL backend and a hardware campaign.
-        v0.2.5 ships the PX4 ULog adapter and exercises it on a
+        The artefact ships a PX4 ULog adapter exercised on a
         3-ULog SITL corpus (\S\ref{sec:multi-ulog-corpus});
-        ROSBag / EuRoC adapters and a non-PX4 stack remain open
-        under ADR-0037.
+        ROSBag / EuRoC adapters and non-PX4 stacks remain open.
   \item \textbf{Reference policies only.} The TLA+ proofs and
         property semantics target specific reference policies.
         Non-reference policies would need their own ADRs, verifier
         specialisations, and TLA+ specs.
   \item \textbf{Bounded TLC, near-full unbounded coverage.}
-        TLC is exhaustive at each configured $W$. v0.2.5 ships
-        four artefacts (\S\ref{sec:rlb-unbounded}, ADR-0038 +
-        ADR-0042): (1) parametric TLC sweep over
-        $W \in \{4, 8, 16\}$, (2) rigorous hand proof of the
-        unbounded theorem, (3) refined TLAPS outline, and (4)
-        \textbf{Lean 4 mechanical proofs} -- the partition theorem
-        $\mathit{BAUD} \oplus \mathit{ERUR}$ is \textbf{fully
-        verified with no \texttt{sorry}}; unbounded RLB-v1 has 9
-        mechanically verified lemmas + Theorem 1 statement
-        reduced to a single load-bearing
-        \texttt{cleanAfterDirty\_count} (Lemma 4) that ships as a
-        documented \texttt{sorry}. The Lean 4 discharge of Lemma
-        4 is the ADR-0044 follow-up.
+        TLC is exhaustive at each configured $W$. The quadruple
+        evidence package (\S\ref{sec:rlb-unbounded}) provides:
+        (1)~a parametric TLC sweep over $W \in \{4, 8, 16\}$,
+        (2)~a rigorous hand proof by structural induction,
+        (3)~a refined TLAPS outline with per-lemma discharge
+        guidance, and (4)~\textbf{Lean~4 mechanical proofs} ---
+        the partition theorem $\mathit{BAUD} \oplus \mathit{ERUR}$
+        is \textbf{fully verified with no \texttt{sorry}};
+        unbounded RLB-v1 has 9 mechanically verified lemmas plus
+        Theorem~1 reduced to a single load-bearing inductive case
+        (Lemma~4) that ships as a documented \texttt{sorry}.
+        Full discharge of Lemma~4 is deferred to future work.
   \item \textbf{Python\,$\leftrightarrow$\,TLA+ bridge --
-        mechanically closed (ADR-0043).} The previous "by
-        inspection" caveat is closed in v0.2.5 by a
-        Hypothesis-checked conformance test that re-implements
-        the verifier core and the TLA+ state machine from their
-        respective sources (no shared code) and asserts they
-        agree on \texttt{INV\_RLB} for every trace Hypothesis
-        synthesises ($\sim$600 random traces + 4 pinned paper
-        examples per run, under 1\,s on every push). Any future
-        divergence between the verifier and the spec fails the
-        test before it ships. The template extends to BAUD /
-        ERUR / MD / FPB as follow-up per-property ADRs.
+        mechanically closed for RLB-v1.} A Hypothesis-checked
+        conformance test re-implements the verifier core and the
+        TLA+ state machine from their respective sources (no
+        shared code) and asserts agreement on \texttt{INV\_RLB}
+        for every synthesised trace (${\sim}600$ random traces
+        and 4 pinned examples per run, under 1\,s). Any future
+        divergence between verifier and spec fails before it
+        ships. Extending the template to the remaining contracts
+        is a per-property follow-up.
   \item \textbf{Statistical FPB shipped, scope narrow.}
-        FPB-v2 (ADR-0039, v0.2.5) ships closed-form Hoeffding
+        FPB-v2 (ADR-0039) ships closed-form Hoeffding
         and exact Clopper-Pearson one-sided upper bounds
         (\S\ref{sec:properties}). The remaining honest gap:
         FPB-v2 does not validate the iid Bernoulli assumption
@@ -1666,15 +1612,15 @@ eliminate.
         multiple-testing across parameter sweeps, and reports
         only a one-sided bound. Wilson-score and two-sided
         variants are deferred amendments.
-  \item \textbf{Vacuous holds on stationary ULogs (closed in
-        v0.2.5 for SITL, open for hardware).}
-        \S\ref{sec:multi-ulog-corpus} reported the vacuous-HOLDS
-        rows under EKF2-circular GT.
+  \item \textbf{Vacuous holds on stationary ULogs (closed for
+        SITL, open for hardware).}
+        \S\ref{sec:multi-ulog-corpus} reported vacuous-HOLDS
+        rows under EKF2-circular ground truth.
         \S\ref{sec:independent-gt} closes that gap for any ULog
-        with SITL GT topics by auto-detecting the independent
-        track --- the refreshed corpus matrix is 18/18 green.
-        The remaining honest gap: real-hardware ULogs without
-        SITL GT still rely on EKF2 fallback. The
+        with SITL ground-truth topics via auto-detection ---
+        the refreshed corpus matrix is 18/18 green.
+        The remaining gap: real-hardware ULogs without SITL GT
+        still rely on EKF2 fallback. The
         \texttt{groundtruth\_source} field surfaces the fallback
         so a reviewer cannot mistake it for verification;
         motion-capture / RTK-GPS sources are enumerated but
@@ -1687,25 +1633,20 @@ eliminate.
 \begin{itemize}
   \item TLA+ spec for FPB-v1 closing the formal-verification
         coverage of the full property set.
-  \item \textbf{ADR-0044 candidate:} discharge Lemma 4
-        (\texttt{cleanAfterDirty\_count}) in Lean 4 (v0.2.5
-        ADR-0042 ships the rest of the unbounded RLB-v1
-        package; Lemma 4 is the only \texttt{sorry} remaining).
-        May benefit from mathlib's \texttt{List.IsPrefix}
-        machinery.
-  \item \textbf{ADR-0045 (accepted, v0.2.5):} Epistemic Safety
-        Contract framework (\S\ref{sec:framework}). Formalises
-        the property class as a Python Protocol + registry of
-        seven shipped contracts; 8 framework-level invariants
-        pinned in \texttt{test\_framework\_invariants.py}.
-  \item \textbf{ADR-0046 candidate:} extend the Python$\leftrightarrow$TLA+
-        bridge conformance template (ADR-0043) from RLB-v1 to
-        the other six shipped contracts (framework registry
-        enumerates them; template is reusable per property).
-  \item Optional TLAPS-mechanical discharge of unbounded RLB-v1
-        for contributors who prefer the TLA+ ecosystem
-        (\S\ref{sec:rlb-unbounded} ships the outline; Lean 4
-        provides the alternative discharge route in v0.2.5).
+  \item \textbf{Full mechanisation of the unbounded RLB-v1 proof.}
+        Lemma~4 (the inductive step over the trace family's count
+        function) is the only remaining \texttt{sorry} in the
+        Lean~4 package. Full discharge may benefit from mathlib's
+        \texttt{List.IsPrefix} machinery.
+  \item \textbf{Extending the conformance bridge.} The
+        Hypothesis-based Python$\leftrightarrow$TLA+ conformance
+        harness currently covers RLB-v1, BAUD-v1, ERUR-v1, MD-v1,
+        and FPB-v1; extending the template to the remaining
+        contracts is mechanical, one property at a time.
+  \item \textbf{TLAPS-mechanical discharge of unbounded RLB-v1}
+        for contributors who prefer the TLA+ ecosystem;
+        \S\ref{sec:rlb-unbounded} ships the TLAPS outline, and
+        Lean~4 provides an independent discharge route.
   \item HAL backend campaign lifting the reproducibility surface
         from simulation to flight logs.
   \item Conformance suite populating the \texttt{conformance}

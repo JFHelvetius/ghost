@@ -116,7 +116,7 @@ artefact navigable:
   the claim-to-artefact mapping table: every paper claim is
   matched to its grounding test, ADR, proof, or experiment.
 
-CI exercises the full test suite (~1700 tests) plus the TLA+
+CI exercises the full test suite (~1785 tests) plus the TLA+
 specs on every push, across a 4-element Linux/Windows × Python
 3.11/3.12 matrix. The Lean proofs are exercised locally; a
 `lean-proofs` CI job is the natural follow-up.
