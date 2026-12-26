@@ -5,7 +5,7 @@ Accepted (2026-06-08).
 
 ## Context
 
-El smoke post-ADR-0026 (commit `aaa222c`) surfaceó un gap real e
+El smoke post-ADR-0026 (commit `00a0392`) surfaceó un gap real e
 inmediato. Diez ciclos con predicciones overconfident produjeron:
 
 - `outcomes` consistentemente `BEYOND_5_STD`.
